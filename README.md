@@ -58,6 +58,11 @@ Bundle ID: `com.vikdiel.capecrown.unitybeta`. Exports never overwrite earlier on
 `Builds/` is ignored by Git. With on-device world build, the build summary
 ("Weltbau auf dem Gerät") appears in the Xcode console.
 
+## Backlog
+
+Open requirements live as a checklist in [docs/backlog.md](docs/backlog.md). Agents tick items
+off there (with commit hash) when done and append new requirements at the end.
+
 ## Checks
 
 - `bash scripts/ci/unity-world-preflight.sh` — paths, assets and source metadata
