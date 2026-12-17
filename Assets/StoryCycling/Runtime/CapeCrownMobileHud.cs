@@ -144,7 +144,16 @@ namespace StoryCycling
             var mute=Button(settings.transform,"",new Vector2(28,-520),new Vector2(218,52),new Color(.16f,.25f,.28f),()=>{if(music!=null)music.ToggleMute();});muteLabel=mute.GetComponentInChildren<Text>();
             var slider=CreateSlider(settings.transform,new Vector2(277,-530),new Vector2(642,36));slider.value=music!=null?music.Volume:0f;slider.onValueChanged.AddListener(v=>{if(music!=null)music.SetVolume(v);});
             Label(settings.transform,"Fahren: KICKR Core  ·  Touch: Menüs und Pause",20,new Vector2(28,-614),new Vector2(880,34),new Color(.70f,.76f,.76f));
-            Label(settings.transform,"Fahr-Musik: Kevin MacLeod (incompetech.com) · CC BY 4.0",16,new Vector2(28,-650),new Vector2(880,26),new Color(.52f,.60f,.60f));
+            Button b = null;
+b = Button(settings.transform, PlayerPrefs.GetInt("ride.keepAwake", 1) == 1 ? "Display während der Fahrt wach: an" : "Display während der Fahrt wach: aus", new Vector2(28, -700), new Vector2(420, 40), teal, () => {
+        
+    int keepAwake = PlayerPrefs.GetInt("ride.keepAwake", 1);
+    keepAwake = keepAwake == 1 ? 0 : 1;
+    PlayerPrefs.SetInt("ride.keepAwake", keepAwake);
+    PlayerPrefs.Save();
+    b.GetComponentInChildren<Text>().text = keepAwake == 1 ? "Display während der Fahrt wach: an" : "Display während der Fahrt wach: aus";
+});
+        Label(settings.transform,"Fahr-Musik: Kevin MacLeod (incompetech.com) · CC BY 4.0",16,new Vector2(28,-650),new Vector2(880,26),new Color(.52f,.60f,.60f));
         }
         private void BuildPause()
         {
@@ -180,7 +189,12 @@ namespace StoryCycling
         private void Update()
         {
             if(safe==null)return;
-            Rect a=Screen.safeArea;safe.anchorMin=new Vector2(a.xMin/Screen.width,a.yMin/Screen.height);safe.anchorMax=new Vector2(a.xMax/Screen.width,a.yMax/Screen.height);
+            int wanted = S.Started && PlayerPrefs.GetInt("ride.keepAwake", 1) == 1 ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
+if (Screen.sleepTimeout != wanted)
+{
+    Screen.sleepTimeout = wanted;
+}
+        Rect a=Screen.safeArea;safe.anchorMin=new Vector2(a.xMin/Screen.width,a.yMin/Screen.height);safe.anchorMax=new Vector2(a.xMax/Screen.width,a.yMax/Screen.height);
             home.SetActive(!S.Started&&!settingsOpen&&!routesOpen);hud.SetActive(S.Started&&!settingsOpen&&!routesOpen);pause.SetActive(S.Started&&S.IsPaused&&!settingsOpen&&!routesOpen);settings.SetActive(settingsOpen&&!routesOpen);routes.SetActive(routesOpen);
             start.interactable=true;startLabel.text=S.CanStart?"Runde starten":"KICKR verbinden";resume.interactable=S.CanStart;
             connection.text=S.IsDemo?"DEMO-FAHRT · simuliert · kein Fortschritt":S.CanStart?"KICKR bereit · Steig aufs Rad":devices.TrainerConnected?"Verbunden · kurz treten für Live-Daten":devices.TrainerState+" · Geräte öffnen";

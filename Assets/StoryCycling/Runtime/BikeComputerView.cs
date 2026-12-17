@@ -82,7 +82,32 @@ private bool wasStarted;
             if (!Mathf.Approximately(transform.localScale.x, size)) transform.localScale = Vector3.one * size;
             var s = session != null ? session() : null;
             float now = Time.unscaledTime;
-            clock.text = DateTime.Now.ToString("HH:mm");
+            bool started = s != null && s.Started;
+if (started && !wasStarted)
+{
+    activeSeconds = 0f;
+    idleSeconds = 0f;
+}
+wasStarted = started;
+        if (started && !s.IsPaused)
+{
+    bool moving = s.SpeedKph > .5f || (devices != null && devices.FreshCadence && devices.Cadence > 0f);
+    if (moving)
+    {
+        idleSeconds = 0f;
+        activeSeconds += Time.unscaledDeltaTime;
+    }
+    else
+    {
+        idleSeconds += Time.unscaledDeltaTime;
+        if (idleSeconds < 3f)
+        {
+            activeSeconds += Time.unscaledDeltaTime;
+        }
+    }
+}
+        clock.text = string.Format("{0:00}:{1:00}:{2:00}", (int)activeSeconds / 3600, (int)activeSeconds / 60 % 60, (int)activeSeconds % 60);
+        
             bool hasDev = devices != null;
             trainerTag.color = hasDev && devices.TrainerConnected ? Ok : Muted;
             heartTag.color = hasDev && devices.HeartConnected ? Ok : Muted;
@@ -91,13 +116,21 @@ private bool wasStarted;
 
             // Leistung: 3-s-Mittel (10 Hz), wie am Lenker-Computer üblich — ruhiger als der Rohwert
             bool fp = hasDev && devices.FreshPower;
-            if (now - pwT >= .1f) { pwT = now; if (fp) { pw[pwI] = devices.Watts; pwI = (pwI + 1) % pw.Length; pwN = Mathf.Min(pwN + 1, pw.Length); } else pwN = 0; }
-            float avg = 0f; for (int i = 0; i < pwN; i++) avg += pw[i]; if (pwN > 0) avg /= pwN;
+            if (now - pwT >= .1f) { pwT = now; if (fp) { displayMean = powerWindow.Add(devices.Watts); pwN = Mathf.Min(pwN + 1, 30); } else { powerWindow.Reset(); pwN = 0; } }
+        
+            float avg = displayMean;
+        
             power.text = fp && pwN > 0 ? Mathf.RoundToInt(avg).ToString() : "—";
             speed.text = s != null && s.Started ? s.SpeedKph.ToString("0.0") : hasDev && devices.FreshSpeed ? devices.Speed.ToString("0.0") : "—";   // Spieltempo (Fahrphysik)
             heart.text = hasDev && devices.FreshHeart ? Mathf.RoundToInt(devices.Heart).ToString() : "—";
 
-            // LED-Leiste: Leistungszone (Coggan, bezogen auf FTP)
+            #if DEVELOPMENT_BUILD || UNITY_EDITOR
+if (fp)
+{
+    status.text = (devices.IsTestFeed ? "Demo" : "FTMS") + " " + Mathf.RoundToInt(devices.Watts) + " W " + power.text;
+}
+#endif
+        // LED-Leiste: Leistungszone (Coggan, bezogen auf FTP)
             int zone = 0; Color zc = LedOff;
             if (fp && pwN > 0 && ftp > 0f)
             {
