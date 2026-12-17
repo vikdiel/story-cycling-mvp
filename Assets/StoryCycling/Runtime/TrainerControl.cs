@@ -3,8 +3,6 @@ using UnityEngine.InputSystem;
 
 namespace StoryCycling
 {
-    public enum TrainerMode { Simulation, VirtualGears, Erg }
-
     // Trainer-Widerstand über FTMS (CapeCrownDevices.SendSimulation / SendTargetPower) und Fahrphysik für das Tempo im Spiel.
     //  Simulation:      Steigung der Strecke (× Steigungsgefühl) geht an den Trainer, geschaltet wird an der echten Kassette.
     //  Virtuelle Gänge: zusätzlich ein Gang-Versatz auf die Steigung (24 Gänge, Gang 12 = neutral) — schalten per Bildschirm/Tastatur.
@@ -24,12 +22,12 @@ namespace StoryCycling
         public int Gear { get; private set; } = NeutralGear;
         public int ErgWatts { get; private set; } = 180;
         public float Difficulty { get; private set; } = 1f;       // Steigungsgefühl: 0,5 / 0,75 / 1
-        public float TrainerGrade { get; private set; }             // zuletzt an den Trainer gesendete Steigung in %
+        public float TrainerGrade { get; private set; }             // Sollsteigung in %, auch im Demo-Modus
         public bool Active { get; private set; }
 
         private CapeCrownDevices devices;
         private IRideSession session;
-        private float sentGrade = float.NaN, sendT, keepT; private int sentErg = -1; private TrainerMode sentMode; private bool sentActive;
+        private readonly TrainerOutput output = new TrainerOutput();
         private const float AirDensity = 1.225f, G = 9.81f;
 
         public float Mass => riderKg + bikeKg;
@@ -44,7 +42,8 @@ namespace StoryCycling
         }
         private void Start()
         {
-            devices = FindAnyObjectByType<CapeCrownDevices>(); session = GetComponent<IRideSession>();
+            devices = FindAnyObjectByType<CapeCrownDevices>();
+            session = GetComponent<IRideSession>();
             if (devices != null) devices.Shift += OnClick;
         }
         private void OnDestroy() { if (devices != null) devices.Shift -= OnClick; }
@@ -57,46 +56,50 @@ namespace StoryCycling
             if (up) ShiftUp(); else ShiftDown();
         }
 
-        public void SetMode(TrainerMode m) { Mode = m; PlayerPrefs.SetInt("trainer.mode", (int)m); sendT = 0f; }
-        public void ShiftUp() { Gear = Mathf.Min(Gears, Gear + 1); sendT = 0f; }
-        public void ShiftDown() { Gear = Mathf.Max(1, Gear - 1); sendT = 0f; }
-        public void AddErg(int delta) { ErgWatts = Mathf.Clamp(ErgWatts + delta, 50, 1000); PlayerPrefs.SetInt("trainer.erg", ErgWatts); }
-        public void CycleDifficulty() { Difficulty = Difficulty >= .99f ? .5f : Difficulty < .6f ? .75f : 1f; PlayerPrefs.SetFloat("trainer.difficulty", Difficulty); sendT = 0f; }
-
-        // Steigung, die der Trainer im aktuellen Modus bekommt (in %), aus der Streckensteigung (Anteil, 0.05 = 5 %)
-        public float GradeFor(float routeGrade)
+        public void SetMode(TrainerMode mode)
         {
-            float g = routeGrade * 100f * Difficulty;
-            if (Mode == TrainerMode.VirtualGears) g += (Gear - NeutralGear) * gearStep;
-            return Mathf.Clamp(g, -10f, 20f);                                   // Bereich, den gängige Rollentrainer umsetzen
+            Mode = mode;
+            PlayerPrefs.SetInt("trainer.mode", (int)mode);
+        }
+
+        public void ShiftUp() => ShiftBy(1);
+        public void ShiftDown() => ShiftBy(-1);
+
+        private void ShiftBy(int delta)
+        {
+            Gear = Mathf.Clamp(Gear + delta, 1, Gears);
+            output.AllowGradeChange();
+        }
+
+        public void AddErg(int delta)
+        {
+            ErgWatts = Mathf.Clamp(ErgWatts + delta, 50, 1000);
+            PlayerPrefs.SetInt("trainer.erg", ErgWatts);
+        }
+
+        public void CycleDifficulty()
+        {
+            Difficulty = Difficulty >= .99f ? .5f : Difficulty < .6f ? .75f : 1f;
+            PlayerPrefs.SetFloat("trainer.difficulty", Difficulty);
+            output.AllowGradeChange();
         }
 
         private void Update()
         {
             HandleKeys();
             if (devices == null || session == null) return;
+
             Active = session.Started && !session.IsPaused;
-            if (!devices.TrainerConnected || devices.IsTestFeed) { TrainerGrade = Active ? GradeFor(session.CurrentGrade) : 0f; sentGrade = float.NaN; sentErg = -1; return; }
-            sendT -= Time.unscaledDeltaTime; keepT -= Time.unscaledDeltaTime;
-            bool changed = Mode != sentMode || Active != sentActive;
-            if (Active && Mode == TrainerMode.Erg)
-            {
-                // ERG: bei Änderung sofort, sonst alle 5 s auffrischen (falls der Trainer einen Befehl verloren hat)
-                if (changed || ErgWatts != sentErg || keepT <= 0f) { devices.SendTargetPower(ErgWatts); sentErg = ErgWatts; sentGrade = float.NaN; keepT = 5f; }
-                TrainerGrade = 0f;
-            }
-            else
-            {
-                // Simulation / Gänge: Steigung höchstens 2× pro Sekunde, nur bei Änderung >= 0,1 %, sonst alle 5 s auffrischen. Pause/Menü: flach.
-                float g = Active ? GradeFor(session.CurrentGrade) : 0f;
-                g = Mathf.Round(g * 10f) / 10f;
-                if (changed || (sendT <= 0f && (float.IsNaN(sentGrade) || Mathf.Abs(g - sentGrade) >= .1f)) || keepT <= 0f)
-                {
-                    devices.SendSimulation(g, crr, Cw); sentGrade = g; sentErg = -1; sendT = .5f; keepT = 5f;
-                }
-                TrainerGrade = g;
-            }
-            sentMode = Mode; sentActive = Active;
+            float grade = Active && Mode != TrainerMode.Erg ? session.CurrentGrade : 0f;
+            var target = TrainerTarget.ForRide(Active, Mode, ErgWatts, grade, Difficulty,
+                (Gear - NeutralGear) * gearStep);
+            TrainerGrade = target.GradePercent;
+
+            bool connected = devices.TrainerConnected && !devices.IsTestFeed;
+            if (!output.ShouldSend(target, Mode, Active, connected, Time.unscaledDeltaTime)) return;
+
+            if (target.Watts.HasValue) devices.SendTargetPower(target.Watts.Value);
+            else devices.SendSimulation(target.GradePercent, crr, Cw);
         }
 
         // Tastatur (Editor / iPad mit Tastatur): Pfeil hoch/runter oder +/- = schalten bzw. ERG ±10 W, M = Modus wechseln
