@@ -1,58 +1,73 @@
-# Cape Crown — trainer-driven Camps Bay ride
+# Story Cycling
 
-**Current Unity scene:** `Assets/StoryCycling/Scenes/CampsBayTrainerRide.unity`
-**Open the saved scene directly.** KICKR Core drives the rider; touch is only for menus, pairing, pause and audio.
+Zwift-style indoor cycling app for iPad, built in Unity. Rides are generated from
+real GPX routes (OSM, elevation and land-cover data) and driven by a smart trainer
+over Bluetooth FTMS. Active test route: **Nordhoek / Chapman's Peak, Cape Town (~65 km)**.
 
-Includes a larger coastal frontage, warm evening lighting, start menu, live km/h / watt / heart-rate HUD, native iOS BLE telemetry plugin, and original ambient music. See [setup and verified scope](docs/camps-bay-trainer-ride.md).
+## Current state (branch `unity-world`)
 
-**Not yet hardware-verified:** iPad BLE, signed Xcode build, device FPS. Click shifting and hill resistance remain open in the Unity app.
+- **Route world from GPX:** terrain from DEM, OSM road network with junctions,
+  buildings, ecotope-based vegetation, traffic lights, background traffic and
+  lighting presets. Configured per route in `Assets/StoryCycling/WorldGenData/Nordhoek.route.asset`.
+- **On-device world build (optional):** with **Build World On Device** enabled in the
+  route config, the iPad builds the world at app start (with a loading screen)
+  instead of shipping it pre-built from the editor. No caching yet: it rebuilds on every start.
+- **Trainer control (FTMS):** three modes — *Simulation* (route grade to trainer),
+  *Virtual Gears* (grade plus virtual gear offset) and *ERG* (fixed watts, 50–1000 W).
+  Zwift Click supported for shifting / ERG adjustment. In-game speed comes from ride physics.
+- **Bike-computer HUD:** power, speed, heart rate, elevation profile; device menu
+  for trainer and HR strap; ride music.
 
----
+**Not yet hardware-verified:** iPad BLE with KICKR, trainer resistance in all three
+modes, Zwift Click, on-device world build (time / memory), device FPS.
 
-## Earlier prototype notes (historical)
+## Requirements
 
-# Story Cycling — Cape Crown
+Unity **6000.6.2f1** with **iOS Build Support**, Xcode, an Apple developer team and
+the iPad connected to the Mac (Developer Mode enabled on the iPad).
 
-iPad story-cycling project: winter training in South Africa, a fictional five-race
-career and trainer-powered rides. This repository currently contains two clients.
+## Run in the editor
 
-## Current Unity branch: `unity-world`
+The Nordhoek scene is generated and **not committed** (`.gitignore`). After cloning or pulling:
 
-Open the repository root in **Unity 6000.6.2f1**. Open the saved scene:
+1. Open the repository root in Unity.
+2. Select `Nordhoek.route.asset` and run **Story Cycling → WorldGen → Build Selected Route World**
+   (or **Build Nordhoek GPX Ride**). This creates `Assets/StoryCycling/Scenes/NordhoekGpxTest.unity`
+   and sets it as the only build scene.
+3. Press Play.
 
-`Assets/StoryCycling/Scenes/CampsBayHillRide.unity`
+Source data is committed (`StreamingAssets/Routes/Nordhoek.gpx`, `StreamingAssets/Osm/Nordhoek.osm.xml`,
+`WorldGenData/Nordhoek.dem.bytes`). To refresh it: **Story Cycling → WorldGen → Fetch OSM / DEM / Land Cover for Selected Route**.
 
-A coastal promenade, an 8 m inland climb/lookout, animated prototype cyclist,
-and touch/keyboard demo controls. Pulling includes the scene and generated art;
-no builder invocation is needed just to run it.
+## Deploy to iPad
 
-- Play → **25 km/h DEMO** for a lap
-- Hold **TRETEN** or W/up to accelerate; **BREMSEN** or S/down to brake
-- **PAUSE / WEITER** and safe-area touch controls for the iPad visual beta
-- Optional rebuild: **Story Cycling → Build Camps Bay Hill Ride**
-- iPad export: **Story Cycling → iPad → Export Xcode Project**
+Unity only exports an Xcode project; Xcode signs and installs the app.
 
-See [iPad build and testing guide](docs/ipad-visual-beta.md).
-The existing flat loop/promenade builders remain as comparisons.
+1. Build the route scene (see above) and check **File → Build Profiles**: only the scene you want must be enabled.
+2. **Story Cycling → iPad → Prepare Trainer Ride** (iPad-only, landscape, Metal, IL2CPP, ARM64).
+3. **Story Cycling → iPad → Export Xcode Project** → `Builds/iPad/CapeCrown-<timestamp>/`.
+   Check `Logs/ipad-export.txt` for `Gate: PASS`.
+4. Open `Unity-iPhone.xcodeproj` in Xcode, choose your team under *Signing & Capabilities*,
+   select the iPad and press **Run**.
 
-**Important:** Unity trainer integration is not implemented yet. The hill does
-not command KICKR resistance. Touch speed is explicitly labelled as demo data.
-The Unity app uses its own bundle ID and does not overwrite the native BLE app.
+Bundle ID: `com.vikdiel.capecrown.unitybeta`. Exports never overwrite earlier ones;
+`Builds/` is ignored by Git. With on-device world build, the build summary
+("Weltbau auf dem Gerät") appears in the Xcode console.
 
-## Native Bluetooth prototype
+## Checks
 
-`StoryCycling.xcodeproj` is the separate Swift iPad prototype, not the Unity
-scene. Use it for the existing trainer/heart-rate work. Click shifting and
-resistance behaviour require their own hardware verification.
+- `bash scripts/ci/unity-world-preflight.sh` — paths, assets and source metadata
+- `bash scripts/ci/test-trainer.sh` — offline trainer target / ERG / simulation checks (needs `mcs` + `mono`, uses Unity's Mono if installed)
+- **Story Cycling → QA → Review Trainer Experience** / **Review All Routes** — editor-only Play Mode reviews
 
-## Quality gates
+These are not a device test. iPad installation, FPS/thermal profiling and KICKR
+testing remain separate acceptance gates. `Library`, logs, Xcode exports and caches stay out of Git.
 
-- `bash scripts/ci/unity-world-preflight.sh`: paths, assets and source metadata
-- Unity scene builder: route joins, geometry, ground/road clearance and rig refs
-- **Story Cycling → QA → Review Hill Ride**: a complete Play Mode lap, touch
-  handlers and camera captures under `Logs/HillReview`
-- iOS export report: `Logs/ipad-export.txt`
+## Other content
 
-GitHub's Unity preflight alone is **not** a Unity compile, render or device test.
-Actual iPad installation, FPS/thermal profiling and KICKR testing remain
-separate acceptance gates. `Library`, logs, Xcode exports and caches stay out of Git.
+- **Older Cape Town scenes** (`Assets/StoryCycling/Scenes/`: Camps Bay, Cape Crown Loop,
+  Bo-Kaap etc.) are handcrafted prototypes; see `docs/` (some docs describe earlier states).
+- **`StoryCycling.xcodeproj`** at the repo root is the separate native Swift BLE prototype,
+  **not** the Unity app.
+
+Data attribution and asset licences: see [CREDITS.md](CREDITS.md).
