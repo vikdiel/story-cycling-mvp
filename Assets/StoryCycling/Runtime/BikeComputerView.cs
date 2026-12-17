@@ -10,7 +10,8 @@ namespace StoryCycling
     public sealed class BikeComputerView : MonoBehaviour
     {
         [Tooltip("FTP für die LED-Zonen (W)")] public float ftp = 250f;
-        [Tooltip("Anzeigegröße (1 = Entwurfsgröße 300 x 530)")] [Range(.35f, 1f)] public float size = .5f;
+        [Tooltip("Anzeigegröße (1 = Entwurfsgröße 300 x 530)")] [Range(.35f, 1f)] public float size = .6f;
+        
         public const float ProfileMetres = 1000f;
         private const int Segments = 64;
 
@@ -20,8 +21,13 @@ namespace StoryCycling
         private Image[] leds;
         private ElevationProfileGraphic profile;
         private readonly float[] heights = new float[Segments + 1];
-        private readonly float[] pw = new float[30]; private int pwN, pwI; private float pwT;      // 3-s-Mittel aus 10-Hz-Proben
+        private readonly PowerWindow powerWindow = new PowerWindow(); private int pwN; private float pwT; private float displayMean; private readonly float[] pw = new float[30]; private int pwI;
+        
         private float profileT;
+private float activeSeconds;
+private float idleSeconds;
+private bool wasStarted;
+        
 
         private static readonly Color BodyCol = new Color(.075f, .078f, .085f), ScreenCol = new Color(.93f, .935f, .915f), Ink = new Color(.07f, .07f, .08f),
             Muted = new Color(.38f, .40f, .40f), LedOff = new Color(.17f, .18f, .19f), RuleCol = new Color(.72f, .73f, .71f), Ok = new Color(.20f, .62f, .32f);

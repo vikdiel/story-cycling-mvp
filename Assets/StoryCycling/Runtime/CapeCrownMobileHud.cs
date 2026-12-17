@@ -26,7 +26,14 @@ namespace StoryCycling
         private Text simInfo, gearInfo, ergInfo, diffLabel, controlInfo;
         private int revision=-1;
         private bool settingsOpen, routesOpen;
-        private Color ink=new Color(.035f,.095f,.125f,.94f),teal=new Color(.15f,.66f,.62f),paper=new Color(.96f,.94f,.86f);
+        private static class RidePalette
+{
+    public static readonly Color Ink = new Color(.035f, .095f, .125f, .94f);
+    public static readonly Color Teal = new Color(.15f, .66f, .62f);
+    public static readonly Color Paper = new Color(.96f, .94f, .86f);
+}
+        private Color ink = RidePalette.Ink, teal = RidePalette.Teal, paper = RidePalette.Paper;
+        
         public void Configure(CapeCrownRideController controller)=>ride=controller;
         public void Configure(GpxRideController controller)=>gpxRide=controller;
         // Fahrt: Cape-Crown-Rundkurs oder GPX-Welt (gleiches Menü, gleiche Geräte)
@@ -178,9 +185,10 @@ namespace StoryCycling
             start.interactable=true;startLabel.text=S.CanStart?"Runde starten":"KICKR verbinden";resume.interactable=S.CanStart;
             connection.text=S.IsDemo?"DEMO-FAHRT · simuliert · kein Fortschritt":S.CanStart?"KICKR bereit · Steig aufs Rad":devices.TrainerConnected?"Verbunden · kurz treten für Live-Daten":devices.TrainerState+" · Geräte öffnen";
             pauseLabel.text=S.PauseReason+$"\n{S.TotalMetres/1000:0.00} km in dieser Fahrt";
-            trainerLabel.text=devices.TrainerName+"\n"+devices.TrainerState;heartLabel.text=devices.HeartName+"\n"+devices.HeartState;
-            clickLabel.text=devices.ClickName+" · "+devices.ClickState+(devices.ClickConnected?"  ·  + schwerer / – leichter":"");
-            muteLabel.text=music!=null&&music.Muted?"Musik einschalten":"Musik stummschalten";
+            trainerLabel.text="Trainer " + devices.TrainerName + "\n" + devices.TrainerState;
+heartLabel.text="Brustgurt " + devices.HeartName + "\n" + devices.HeartState;
+        clickLabel.text = devices.ClickName + " · " + devices.ClickState + (devices.ClickConnected && trainer != null && trainer.Mode == TrainerMode.Erg ? "  ·  + 10 W / − 10 W" : (devices.ClickConnected ? "  ·  + schwerer / – leichter" : ""));
+        muteLabel.text=music!=null&&music.Muted?"Musik einschalten":"Musik stummschalten";
             if(demoSpeedPanel!=null)demoSpeedPanel.SetActive(S.IsDemo);
             UpdateTrainerPanel();
             if(demoLabel!=null)demoLabel.text=S.IsDemo?"Demo beenden":"Demo-Fahrt (ohne KICKR)";
