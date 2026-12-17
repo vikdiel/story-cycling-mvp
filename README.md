@@ -45,8 +45,10 @@ Source data is committed (`StreamingAssets/Routes/Nordhoek.gpx`, `StreamingAsset
 
 Unity only exports an Xcode project; Xcode signs and installs the app.
 
-1. Build the route scene (see above) and check **File → Build Profiles**: only the scene you want must be enabled.
+1. Build the route scene (see above).
 2. **Story Cycling → iPad → Prepare Trainer Ride** (iPad-only, landscape, Metal, IL2CPP, ARM64).
+   It sets the build scenes to the routes in the in-game menu (`CapeCrownRoutes.All`, currently Nordhoek)
+   and fails if a route scene has not been built yet.
 3. **Story Cycling → iPad → Export Xcode Project** → `Builds/iPad/CapeCrown-<timestamp>/`.
    Check `Logs/ipad-export.txt` for `Gate: PASS`.
 4. Open `Unity-iPhone.xcodeproj` in Xcode, choose your team under *Signing & Capabilities*,

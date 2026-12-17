@@ -53,8 +53,7 @@ namespace StoryCycling.Editor
             mobile.supportsCameraDepthTexture = false;
             mobile.supportsCameraOpaqueTexture = false;
             EditorUtility.SetDirty(mobile);
-            if (!File.Exists(ScenePath)) CapeCrownSceneBuilder.BuildHillRide();
-            CapeCrownSceneBuilder.SetAllScenesInBuildSettings();
+            SetActiveRouteScenes();
             var plugin = AssetImporter.GetAtPath("Assets/StoryCycling/Plugins/iOS/CapeCrownBluetooth.mm") as PluginImporter;
             if(plugin == null) throw new InvalidOperationException("Bluetooth native plugin missing.");
             plugin.SetCompatibleWithAnyPlatform(false);
@@ -64,6 +63,18 @@ namespace StoryCycling.Editor
             plugin.SaveAndReimport();
             AssetDatabase.SaveAssets();
             Debug.Log("iPad visual beta configured: Landscape, ARM64/IL2CPP, Metal, Mobile URP. Native KICKR/HR bridge included; physical hardware validation pending.");
+        }
+
+        // Build only the routes offered in the in-game menu (CapeCrownRoutes.All), not the archived Cape Crown collection.
+        // GPX route scenes are generated and git-ignored, so a missing scene means its world was not built yet.
+        private static void SetActiveRouteScenes()
+        {
+            var scenes = CapeCrownRoutes.All.Select(r => "Assets/StoryCycling/Scenes/" + r.sceneName + ".unity").ToArray();
+            foreach (string p in scenes)
+                if (!File.Exists(p))
+                    throw new BuildFailedException("Route scene missing: " + p + ". Run Story Cycling > WorldGen > Build Nordhoek GPX Ride first.");
+            EditorBuildSettings.scenes = scenes.Select(p => new EditorBuildSettingsScene(p, true)).ToArray();
+            Debug.Log("iPad build scenes: " + string.Join(", ", scenes));
         }
 
         [MenuItem("Story Cycling/iPad/Export Xcode Project")]
