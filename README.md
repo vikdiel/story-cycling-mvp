@@ -8,7 +8,8 @@ over Bluetooth FTMS. Active test route: **Nordhoek / Chapman's Peak, Cape Town (
 
 - **Route world from GPX:** terrain from DEM, OSM road network with junctions,
   buildings, ecotope-based vegetation, traffic lights, background traffic and
-  lighting presets. Configured per route in `Assets/StoryCycling/WorldGenData/Nordhoek.route.asset`.
+  lighting presets. Configured per route in `Assets/StoryCycling/WorldGenData/Nordhoek.route.asset`
+  (not committed; created with defaults on the first build).
 - **On-device world build (optional):** with **Build World On Device** enabled in the
   route config, the iPad builds the world at app start (with a loading screen)
   instead of shipping it pre-built from the editor. No caching yet: it rebuilds on every start.
@@ -31,9 +32,10 @@ the iPad connected to the Mac (Developer Mode enabled on the iPad).
 The Nordhoek scene is generated and **not committed** (`.gitignore`). After cloning or pulling:
 
 1. Open the repository root in Unity.
-2. Select `Nordhoek.route.asset` and run **Story Cycling → WorldGen → Build Selected Route World**
-   (or **Build Nordhoek GPX Ride**). This creates `Assets/StoryCycling/Scenes/NordhoekGpxTest.unity`
-   and sets it as the only build scene.
+2. Run **Story Cycling → WorldGen → Build Nordhoek GPX Ride**. On a fresh clone this first creates
+   `WorldGenData/Nordhoek.route.asset` with defaults, then builds `Assets/StoryCycling/Scenes/NordhoekGpxTest.unity`
+   and sets it as the only build scene. For other routes or changed settings, select the route asset and use
+   **Build Selected Route World**.
 3. Press Play.
 
 Source data is committed (`StreamingAssets/Routes/Nordhoek.gpx`, `StreamingAssets/Osm/Nordhoek.osm.xml`,
